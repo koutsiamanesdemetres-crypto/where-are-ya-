@@ -1,0 +1,538 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHERE ARE YA?</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;color:#fff;
+ font-family:Arial,sans-serif;
+ background:radial-gradient(ellipse at 50% 0%,#17447d,#07152d 60%,#020817);
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;
+ background-image:radial-gradient(2px 2px at 20% 30%,white,transparent),
+ radial-gradient(2px 2px at 70% 20%,#8bdcff,transparent),
+ radial-gradient(1px 1px at 40% 80%,white,transparent);
+ background-size:180px 180px;opacity:.5;
+ animation:stars 18s linear infinite;
+}
+@keyframes stars{to{background-position:180px 180px}}
+button,input{font:inherit}
+button{
+ border:0;border-radius:12px;padding:12px 17px;
+ color:white;font-weight:bold;cursor:pointer;
+ background:linear-gradient(120deg,#168cff,#654bff);
+ box-shadow:0 0 15px #168cff55;transition:.2s;
+}
+button:hover{filter:brightness(1.2);transform:translateY(-2px)}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.hidden{display:none!important}
+.panel{
+ width:min(900px,94%);margin:25px auto;padding:23px;
+ background:#0b1b35ee;border:1px solid #3975b477;
+ border-radius:22px;box-shadow:0 0 35px #168cff22;
+ position:relative;
+}
+#home{
+ min-height:95vh;display:flex;flex-direction:column;
+ justify-content:center;align-items:center;text-align:center;
+}
+h1{font-size:clamp(35px,7vw,65px);letter-spacing:4px}
+.subtitle{color:#9ecbff}
+.globe{
+ width:190px;height:190px;border-radius:50%;margin:20px;
+ background:radial-gradient(circle at 35% 30%,#6de6ff,#1474c9 40%,#082a66 75%);
+ box-shadow:0 0 45px #27bfff,inset -18px -15px 35px #020c33;
+ display:grid;place-items:center;font-size:100px;
+ animation:spin 12s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:#132b50;padding:12px;border-radius:12px;flex:1;min-width:120px}
+.stat strong{display:block;color:#62caff;font-size:19px;margin-top:5px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}
+.secondary{background:linear-gradient(120deg,#384d6e,#536b8c)}
+.searchrow{display:flex;gap:9px;margin:18px 0}
+input{
+ min-width:0;flex:1;padding:14px;border-radius:12px;
+ border:1px solid #5796d6;background:#07152b;color:white;
+ outline:none;
+}
+input:focus{border-color:#61d5ff;box-shadow:0 0 12px #168cff66}
+#suggestions{
+ position:absolute;z-index:5;background:#132b50;
+ width:min(550px,85%);border-radius:10px;
+ max-height:200px;overflow:auto;
+}
+.suggestion{padding:10px;cursor:pointer}
+.suggestion:hover{background:#24518b}
+.guess{
+ display:grid;grid-template-columns:minmax(100px,1fr) repeat(5,minmax(45px,1fr));
+ gap:7px;align-items:center;margin:12px 0;
+}
+.countryname{font-weight:bold;overflow-wrap:anywhere}
+.clue{
+ min-height:75px;border-radius:14px;background:#142d50;
+ border:1px solid #416a9b;display:flex;flex-direction:column;
+ justify-content:center;align-items:center;text-align:center;
+ padding:4px;font-size:11px;opacity:0;
+ animation:pop .4s forwards;
+}
+.clue:nth-child(2){animation-delay:.1s}
+.clue:nth-child(3){animation-delay:.25s}
+.clue:nth-child(4){animation-delay:.4s}
+.clue:nth-child(5){animation-delay:.55s}
+.clue:nth-child(6){animation-delay:.7s}
+@keyframes pop{to{opacity:1;transform:scale(1)}}
+.clue .emoji{font-size:20px;margin-bottom:3px}
+.clue.match{background:#075b42;border-color:#30f0a1;box-shadow:0 0 15px #20d99a55}
+.clue.miss{background:#48233c;border-color:#a34b81}
+#message{margin:15px 0;min-height:25px;color:#9edaff}
+#result{text-align:center;font-size:20px;color:#64e9b2;font-weight:bold}
+#hintPanel{padding:12px;background:#17375c;border-radius:12px;margin:12px 0}
+small{color:#b5cce8}
+@media(max-width:560px){
+ .panel{padding:14px}
+ .guess{grid-template-columns:1fr repeat(5,minmax(40px,1fr));gap:3px}
+ .clue{font-size:9px;min-height:70px;padding:2px}
+ .clue .emoji{font-size:16px}
+ .countryname{font-size:11px}
+ .globe{width:150px;height:150px;font-size:80px}
+}
+</style>
+</head>
+<body>
+
+<section id="home">
+ <h1>WHERE ARE YA?</h1>
+ <p class="subtitle">HOW WELL DO YOU KNOW THE WORLD?</p>
+ <div class="globe">🌍</div>
+ <button id="playButton">LET'S PLAY</button>
+ <p><small>Guess the mystery country!</small></p>
+</section>
+
+<main id="game" class="panel hidden">
+ <h1 style="text-align:center;font-size:35px">WHERE ARE YA?</h1>
+
+ <div class="stats">
+  <div class="stat">DIVISION<strong id="division">DIVISION 10</strong></div>
+  <div class="stat">COINS<strong id="coins">0</strong></div>
+  <div class="stat">DIVISION WINS<strong id="progress">0 / 5</strong></div>
+ </div>
+
+ <div class="actions">
+  <button id="dailyButton" class="secondary">🌟 DAILY CHALLENGE</button>
+  <button id="normalButton" class="secondary">🌍 NEW GAME</button>
+ </div>
+
+ <p id="modeLabel" class="subtitle">NORMAL GAME</p>
+ <p>Guess the mystery country using the five clues.</p>
+
+ <div class="searchrow">
+  <input id="countryInput" placeholder="Search for a country..." autocomplete="off">
+  <button id="guessButton">GUESS</button>
+ </div>
+ <div id="suggestions"></div>
+ <div id="message">Your country database is ready!</div>
+ <div id="hintPanel" class="hidden"></div>
+ <div id="guesses"></div>
+ <div id="result"></div>
+
+ <div class="actions">
+  <button id="hintButton">💡 RANDOM HINT — 10 COINS</button>
+  <button id="revealButton" class="secondary">👑 REVEAL ANSWER — 100 COINS</button>
+  <button id="againButton" class="secondary hidden">PLAY AGAIN</button>
+ </div>
+ <p><small>Population clues show whether the mystery country has more or fewer people.</small></p>
+</main>
+
+<script>
+"use strict";
+
+/*
+ Built-in country data.
+ No external API or internet request is needed.
+ Population and other clues are approximate.
+*/
+
+const rawCountries = [
+["Afghanistan","AF","Asia","Afghani","Pashto",42e6,"Southern Asia"],
+["Albania","AL","Europe","Lek","Albanian",2.8e6,"Southern Europe"],
+["Algeria","DZ","Africa","Dinar","Arabic",46e6,"Northern Africa"],
+["Andorra","AD","Europe","Euro","Catalan",80e3,"Southern Europe"],
+["Angola","AO","Africa","Kwanza","Portuguese",36e6,"Middle Africa"],
+["Antigua and Barbuda","AG","North America","Dollar","English",94e3,"Caribbean"],
+["Argentina","AR","South America","Peso","Spanish",46e6,"South America"],
+["Armenia","AM","Asia","Dram","Armenian",3e6,"Western Asia"],
+["Australia","AU","Oceania","Dollar","English",27e6,"Australia and New Zealand"],
+["Austria","AT","Europe","Euro","German",9.1e6,"Western Europe"],
+["Azerbaijan","AZ","Asia","Manat","Azerbaijani",10e6,"Western Asia"],
+["Bahamas","BS","North America","Dollar","English",400e3,"Caribbean"],
+["Bahrain","BH","Asia","Dinar","Arabic",1.5e6,"Western Asia"],
+["Bangladesh","BD","Asia","Taka","Bengali",173e6,"Southern Asia"],
+["Barbados","BB","North America","Dollar","English",282e3,"Caribbean"],
+["Belarus","BY","Europe","Ruble","Belarusian",9.1e6,"Eastern Europe"],
+["Belgium","BE","Europe","Euro","Dutch",11.7e6,"Western Europe"],
+["Belize","BZ","North America","Dollar","English",410e3,"Central America"],
+["Benin","BJ","Africa","CFA franc","French",14e6,"Western Africa"],
+["Bhutan","BT","Asia","Ngultrum","Dzongkha",790e3,"Southern Asia"],
+["Bolivia","BO","South America","Boliviano","Spanish",12e6,"South America"],
+["Bosnia and Herzegovina","BA","Europe","Mark","Bosnian",3.2e6,"Southern Europe"],
+["Botswana","BW","Africa","Pula","English",2.7e6,"Southern Africa"],
+["Brazil","BR","South America","Real","Portuguese",216e6,"South America"],
+["Brunei","BN","Asia","Dollar","Malay",450e3,"South-Eastern Asia"],
+["Bulgaria","BG","Europe","Lev","Bulgarian",6.4e6,"Eastern Europe"],
+["Burkina Faso","BF","Africa","CFA franc","French",23e6,"Western Africa"],
+["Burundi","BI","Africa","Franc","Kirundi",13e6,"Eastern Africa"],
+["Cambodia","KH","Asia","Riel","Khmer",17e6,"South-Eastern Asia"],
+["Cameroon","CM","Africa","CFA franc","French",29e6,"Middle Africa"],
+["Canada","CA","North America","Dollar","English",40e6,"Northern America"],
+["Cape Verde","CV","Africa","Escudo","Portuguese",600e3,"Western Africa"],
+["Central African Republic","CF","Africa","CFA franc","French",5.7e6,"Middle Africa"],
+["Chad","TD","Africa","CFA franc","French",18e6,"Middle Africa"],
+["Chile","CL","South America","Peso","Spanish",20e6,"South America"],
+["China","CN","Asia","Yuan","Chinese",1410e6,"Eastern Asia"],
+["Colombia","CO","South America","Peso","Spanish",52e6,"South America"],
+["Comoros","KM","Africa","Franc","Arabic",850e3,"Eastern Africa"],
+["Costa Rica","CR","North America","Colon","Spanish",5.2e6,"Central America"],
+["Croatia","HR","Europe","Euro","Croatian",3.9e6,"Southern Europe"],
+["Cuba","CU","North America","Peso","Spanish",11e6,"Caribbean"],
+["Cyprus","CY","Europe","Euro","Greek",1.3e6,"Southern Europe"],
+["Czechia","CZ","Europe","Koruna","Czech",10.9e6,"Eastern Europe"],
+["Democratic Republic of the Congo","CD","Africa","Franc","French",102e6,"Middle Africa"],
+["Denmark","DK","Europe","Krone","Danish",5.9e6,"Northern Europe"],
+["Djibouti","DJ","Africa","Franc","French",1.1e6,"Eastern Africa"],
+["Dominica","DM","North America","Dollar","English",73e3,"Caribbean"],
+["Dominican Republic","DO","North America","Peso","Spanish",11e6,"Caribbean"],
+["Ecuador","EC","South America","Dollar","Spanish",18e6,"South America"],
+["Egypt","EG","Africa","Pound","Arabic",113e6,"Northern Africa"],
+["El Salvador","SV","North America","Dollar","Spanish",6.3e6,"Central America"],
+["Equatorial Guinea","GQ","Africa","CFA franc","Spanish",1.8e6,"Middle Africa"],
+["Eritrea","ER","Africa","Nakfa","Tigrinya",3.7e6,"Eastern Africa"],
+["Estonia","EE","Europe","Euro","Estonian",1.4e6,"Northern Europe"],
+["Eswatini","SZ","Africa","Lilangeni","Swazi",1.2e6,"Southern Africa"],
+["Ethiopia","ET","Africa","Birr","Amharic",126e6,"Eastern Africa"],
+["Fiji","FJ","Oceania","Dollar","English",930e3,"Melanesia"],
+["Finland","FI","Europe","Euro","Finnish",5.6e6,"Northern Europe"],
+["France","FR","Europe","Euro","French",68e6,"Western Europe"],
+["Gabon","GA","Africa","CFA franc","French",2.4e6,"Middle Africa"],
+["Gambia","GM","Africa","Dalasi","English",2.8e6,"Western Africa"],
+["Georgia","GE","Asia","Lari","Georgian",3.7e6,"Western Asia"],
+["Germany","DE","Europe","Euro","German",84e6,"Western Europe"],
+["Ghana","GH","Africa","Cedi","English",34e6,"Western Africa"],
+["Greece","GR","Europe","Euro","Greek",10.4e6,"Southern Europe"],
+["Grenada","GD","North America","Dollar","English",126e3,"Caribbean"],
+["Guatemala","GT","North America","Quetzal","Spanish",18e6,"Central America"],
+["Guinea","GN","Africa","Franc","French",14e6,"Western Africa"],
+["Guinea-Bissau","GW","Africa","CFA franc","Portuguese",2.1e6,"Western Africa"],
+["Guyana","GY","South America","Dollar","English",800e3,"South America"],
+["Haiti","HT","North America","Gourde","Haitian Creole",11.7e6,"Caribbean"],
+["Honduras","HN","North America","Lempira","Spanish",10.6e6,"Central America"],
+["Hungary","HU","Europe","Forint","Hungarian",9.6e6,"Eastern Europe"],
+["Iceland","IS","Europe","Krona","Icelandic",390e3,"Northern Europe"],
+["India","IN","Asia","Rupee","Hindi",1430e6,"Southern Asia"],
+["Indonesia","ID","Asia","Rupiah","Indonesian",277e6,"South-Eastern Asia"],
+["Iran","IR","Asia","Rial","Persian",89e6,"Southern Asia"],
+["Iraq","IQ","Asia","Dinar","Arabic",45e6,"Western Asia"],
+["Ireland","IE","Europe","Euro","English",5.3e6,"Northern Europe"],
+["Israel","IL","Asia","Shekel","Hebrew",9.8e6,"Western Asia"],
+["Italy","IT","Europe","Euro","Italian",59e6,"Southern Europe"],
+["Ivory Coast","CI","Africa","CFA franc","French",29e6,"Western Africa"],
+["Jamaica","JM","North America","Dollar","English",2.8e6,"Caribbean"],
+["Japan","JP","Asia","Yen","Japanese",124e6,"Eastern Asia"],
+["Jordan","JO","Asia","Dinar","Arabic",11e6,"Western Asia"],
+["Kazakhstan","KZ","Asia","Tenge","Kazakh",20e6,"Central Asia"],
+["Kenya","KE","Africa","Shilling","Swahili",55e6,"Eastern Africa"],
+["Kiribati","KI","Oceania","Dollar","English",133e3,"Micronesia"],
+["Kosovo","XK","Europe","Euro","Albanian",1.8e6,"Southern Europe"],
+["Kuwait","KW","Asia","Dinar","Arabic",4.9e6,"Western Asia"],
+["Kyrgyzstan","KG","Asia","Som","Kyrgyz",7e6,"Central Asia"],
+["Laos","LA","Asia","Kip","Lao",7.6e6,"South-Eastern Asia"],
+["Latvia","LV","Europe","Euro","Latvian",1.9e6,"Northern Europe"],
+["Lebanon","LB","Asia","Pound","Arabic",5.5e6,"Western Asia"],
+["Lesotho","LS","Africa","Loti","Sesotho",2.3e6,"Southern Africa"],
+["Liberia","LR","Africa","Dollar","English",5.4e6,"Western Africa"],
+["Libya","LY","Africa","Dinar","Arabic",7.3e6,"Northern Africa"],
+["Liechtenstein","LI","Europe","Franc","German",39e3,"Western Europe"],
+["Lithuania","LT","Europe","Euro","Lithuanian",2.9e6,"Northern Europe"],
+["Luxembourg","LU","Europe","Euro","Luxembourgish",670e3,"Western Europe"],
+["Madagascar","MG","Africa","Ariary","Malagasy",30e6,"Eastern Africa"],
+["Malawi","MW","Africa","Kwacha","English",21e6,"Eastern Africa"],
+["Malaysia","MY","Asia","Ringgit","Malay",34e6,"South-Eastern Asia"],
+["Maldives","MV","Asia","Rufiyaa","Dhivehi",520e3,"Southern Asia"],
+["Mali","ML","Africa","CFA franc","French",23e6,"Western Africa"],
+["Malta","MT","Europe","Euro","Maltese",540e3,"Southern Europe"],
+["Marshall Islands","MH","Oceania","Dollar","English",42e3,"Micronesia"],
+["Mauritania","MR","Africa","Ouguiya","Arabic",5e6,"Western Africa"],
+["Mauritius","MU","Africa","Rupee","English",1.3e6,"Eastern Africa"],
+["Mexico","MX","North America","Peso","Spanish",129e6,"Central America"],
+["Micronesia","FM","Oceania","Dollar","English",115e3,"Micronesia"],
+["Moldova","MD","Europe","Leu","Romanian",2.5e6,"Eastern Europe"],
+["Monaco","MC","Europe","Euro","French",39e3,"Western Europe"],
+["Mongolia","MN","Asia","Tugrik","Mongolian",3.5e6,"Eastern Asia"],
+["Montenegro","ME","Europe","Euro","Montenegrin",620e3,"Southern Europe"],
+["Morocco","MA","Africa","Dirham","Arabic",37e6,"Northern Africa"],
+["Mozambique","MZ","Africa","Metical","Portuguese",34e6,"Eastern Africa"],
+["Myanmar","MM","Asia","Kyat","Burmese",55e6,"South-Eastern Asia"],
+["Namibia","NA","Africa","Dollar","English",2.6e6,"Southern Africa"],
+["Nauru","NR","Oceania","Dollar","English",13e3,"Micronesia"],
+["Nepal","NP","Asia","Rupee","Nepali",30e6,"Southern Asia"],
+["Netherlands","NL","Europe","Euro","Dutch",18e6,"Western Europe"],
+["New Zealand","NZ","Oceania","Dollar","English",5.2e6,"Australia and New Zealand"],
+["Nicaragua","NI","North America","Cordoba","Spanish",7.1e6,"Central America"],
+["Niger","NE","Africa","CFA franc","French",27e6,"Western Africa"],
+["Nigeria","NG","Africa","Naira","English",223e6,"Western Africa"],
+["North Korea","KP","Asia","Won","Korean",26e6,"Eastern Asia"],
+["North Macedonia","MK","Europe","Denar","Macedonian",1.8e6,"Southern Europe"],
+["Norway","NO","Europe","Krone","Norwegian",5.5e6,"Northern Europe"],
+["Oman","OM","Asia","Rial","Arabic",4.6e6,"Western Asia"],
+["Pakistan","PK","Asia","Rupee","Urdu",240e6,"Southern Asia"],
+["Palau","PW","Oceania","Dollar","English",18e3,"Micronesia"],
+["Palestine","PS","Asia","Shekel","Arabic",5.5e6,"Western Asia"],
+["Panama","PA","North America","Balboa","Spanish",4.5e6,"Central America"],
+["Papua New Guinea","PG","Oceania","Kina","English",10e6,"Melanesia"],
+["Paraguay","PY","South America","Guarani","Spanish",7.5e6,"South America"],
+["Peru","PE","South America","Sol","Spanish",34e6,"South America"],
+["Philippines","PH","Asia","Peso","Filipino",117e6,"South-Eastern Asia"],
+["Poland","PL","Europe","Zloty","Polish",37e6,"Eastern Europe"],
+["Portugal","PT","Europe","Euro","Portuguese",10.4e6,"Southern Europe"],
+["Qatar","QA","Asia","Riyal","Arabic",2.7e6,"Western Asia"],
+["Republic of the Congo","CG","Africa","CFA franc","French",6.1e6,"Middle Africa"],
+["Romania","RO","Europe","Leu","Romanian",19e6,"Eastern Europe"],
+["Russia","RU","Europe/Asia","Ruble","Russian",144e6,"Eastern Europe"],
+["Rwanda","RW","Africa","Franc","Kinyarwanda",14e6,"Eastern Africa"],
+["Saint Kitts and Nevis","KN","North America","Dollar","English",47e3,"Caribbean"],
+["Saint Lucia","LC","North America","Dollar","English",180e3,"Caribbean"],
+["Saint Vincent and the Grenadines","VC","North America","Dollar","English",100e3,"Caribbean"],
+["Samoa","WS","Oceania","Tala","Samoan",225e3,"Polynesia"],
+["San Marino","SM","Europe","Euro","Italian",34e3,"Southern Europe"],
+["Sao Tome and Principe","ST","Africa","Dobra","Portuguese",230e3,"Middle Africa"],
+["Saudi Arabia","SA","Asia","Riyal","Arabic",37e6,"Western Asia"],
+["Senegal","SN","Africa","CFA franc","French",18e6,"Western Africa"],
+["Serbia","RS","Europe","Dinar","Serbian",6.6e6,"Southern Europe"],
+["Seychelles","SC","Africa","Rupee","English",120e3,"Eastern Africa"],
+["Sierra Leone","SL","Africa","Leone","English",8.8e6,"Western Africa"],
+["Singapore","SG","Asia","Dollar","English",5.9e6,"South-Eastern Asia"],
+["Slovakia","SK","Europe","Euro","Slovak",5.4e6,"Eastern Europe"],
+["Slovenia","SI","Europe","Euro","Slovenian",2.1e6,"Southern Europe"],
+["Solomon Islands","SB","Oceania","Dollar","English",740e3,"Melanesia"],
+["Somalia","SO","Africa","Shilling","Somali",18e6,"Eastern Africa"],
+["South Africa","ZA","Africa","Rand","English",62e6,"Southern Africa"],
+["South Korea","KR","Asia","Won","Korean",52e6,"Eastern Asia"],
+["South Sudan","SS","Africa","Pound","English",11e6,"Eastern Africa"],
+["Spain","ES","Europe","Euro","Spanish",48e6,"Southern Europe"],
+["Sri Lanka","LK","Asia","Rupee","Sinhala",22e6,"Southern Asia"],
+["Sudan","SD","Africa","Pound","Arabic",49e6,"Northern Africa"],
+["Suriname","SR","South America","Dollar","Dutch",630e3,"South America"],
+["Sweden","SE","Europe","Krona","Swedish",10.5e6,"Northern Europe"],
+["Switzerland","CH","Europe","Franc","German",8.8e6,"Western Europe"],
+["Syria","SY","Asia","Pound","Arabic",23e6,"Western Asia"],
+["Taiwan","TW","Asia","Dollar","Mandarin",23e6,"Eastern Asia"],
+["Tajikistan","TJ","Asia","Somoni","Tajik",10e6,"Central Asia"],
+["Tanzania","TZ","Africa","Shilling","Swahili",67e6,"Eastern Africa"],
+["Thailand","TH","Asia","Baht","Thai",72e6,"South-Eastern Asia"],
+["Timor-Leste","TL","Asia","Dollar","Portuguese",1.4e6,"South-Eastern Asia"],
+["Togo","TG","Africa","CFA franc","French",9e6,"Western Africa"],
+["Tonga","TO","Oceania","Pa'anga","Tongan",105e3,"Polynesia"],
+["Trinidad and Tobago","TT","North America","Dollar","English",1.5e6,"Caribbean"],
+["Tunisia","TN","Africa","Dinar","Arabic",12e6,"Northern Africa"],
+["Turkey","TR","Europe/Asia","Lira","Turkish",85e6,"Western Asia"],
+["Turkmenistan","TM","Asia","Manat","Turkmen",6.5e6,"Central Asia"],
+["Tuvalu","TV","Oceania","Dollar","Tuvaluan",11e3,"Polynesia"],
+["Uganda","UG","Africa","Shilling","English",49e6,"Eastern Africa"],
+["Ukraine","UA","Europe","Hryvnia","Ukrainian",37e6,"Eastern Europe"],
+["United Arab Emirates","AE","Asia","Dirham","Arabic",10e6,"Western Asia"],
+["United Kingdom","GB","Europe","Pound","English",68e6,"Northern Europe"],
+["United States","US","North America","Dollar","English",335e6,"Northern America"],
+["Uruguay","UY","South America","Peso","Spanish",3.4e6,"South America"],
+["Uzbekistan","UZ","Asia","Som","Uzbek",36e6,"Central Asia"],
+["Vanuatu","VU","Oceania","Vatu","Bislama",330e3,"Melanesia"],
+["Vatican City","VA","Europe","Euro","Italian",800,"Southern Europe"],
+["Venezuela","VE","South America","Bolivar","Spanish",29e6,"South America"],
+["Vietnam","VN","Asia","Dong","Vietnamese",100e6,"South-Eastern Asia"],
+["Yemen","YE","Asia","Rial","Arabic",34e6,"Western Asia"],
+["Zambia","ZM","Africa","Kwacha","English",20e6,"Eastern Africa"],
+["Zimbabwe","ZW","Africa","Dollar","English",16e6,"Eastern Africa"]
+];
+
+const countries=rawCountries.map(c=>({
+ name:c[0],code:c[1],continent:c[2],
+ currency:c[3],language:c[4],population:c[5],region:c[6]
+}));
+
+const divisionNames=[
+ "DIVISION 10","DIVISION 9","DIVISION 8","DIVISION 7",
+ "DIVISION 6","DIVISION 5","DIVISION 4","DIVISION 3",
+ "DIVISION 2","DIVISION 1","ELITE"
+];
+const requirements=[5,10,20,30,40,50,75,100,150,200];
+
+let player={coins:0,division:0,divisionWins:0,totalWins:0,lastDaily:""};
+try{
+ const saved=JSON.parse(localStorage.getItem("whereAreYaSave"));
+ if(saved)player={...player,...saved};
+}catch(e){}
+
+let answer=null,guesses=[],gameOver=false,dailyMode=false;
+let selected=null,hintsUsed=[];
+
+const $=id=>document.getElementById(id);
+
+function save(){
+ try{localStorage.setItem("whereAreYaSave",JSON.stringify(player));}catch(e){}
+ updateStats();
+}
+function updateStats(){
+ $("coins").textContent=player.coins;
+ $("division").textContent=divisionNames[Math.min(player.division,10)];
+ $("progress").textContent=player.division>=10?"MAX":
+ player.divisionWins+" / "+requirements[player.division];
+}
+function setMessage(s){$("message").textContent=s;}
+function today(){return new Date().toISOString().slice(0,10);}
+function seed(s){
+ let h=0;
+ for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+ return h;
+}
+function showGame(){
+ $("home").classList.add("hidden");
+ $("game").classList.remove("hidden");
+}
+function startRound(fixed=null){
+ if(!countries.length)return;
+ answer=fixed||countries[Math.floor(Math.random()*countries.length)];
+ guesses=[];hintsUsed=[];gameOver=false;selected=null;
+ $("guesses").innerHTML="";
+ $("result").textContent="";
+ $("hintPanel").classList.add("hidden");
+ $("againButton").classList.add("hidden");
+ $("countryInput").value="";
+ $("guessButton").disabled=false;
+ setMessage("Your mystery country is ready. Make your first guess!");
+}
+function startNormal(){
+ dailyMode=false;
+ $("modeLabel").textContent="NORMAL GAME";
+ startRound();
+}
+function startDaily(){
+ if(player.lastDaily===today()){
+  setMessage("You have already completed today's challenge!");
+  return;
+ }
+ dailyMode=true;
+ $("modeLabel").textContent="🌟 DAILY CHALLENGE";
+ startRound(countries[seed(today())%countries.length]);
+}
+function showSuggestions(){
+ const q=$("countryInput").value.trim().toLowerCase();
+ const box=$("suggestions");box.innerHTML="";selected=null;
+ if(!q)return;
+ countries.filter(c=>c.name.toLowerCase().includes(q)).slice(0,8).forEach(c=>{
+  const item=document.createElement("div");
+  item.className="suggestion";item.textContent=c.name;
+  item.onclick=()=>{
+   selected=c;$("countryInput").value=c.name;box.innerHTML="";
+  };
+  box.appendChild(item);
+ });
+}
+function clues(a,b){
+ return [
+  {emoji:"🌍",label:"CONTINENT",value:b.continent,match:a.continent===b.continent},
+  {emoji:"👥",label:"POPULATION",value:Math.abs(a.population-b.population)/Math.max(a.population,b.population)<=.02?"EQUAL ✓":a.population>b.population?"↑ MORE":"↓ LESS",match:Math.abs(a.population-b.population)/Math.max(a.population,b.population)<=.02},
+  {emoji:"💰",label:"CURRENCY",value:b.currency,match:a.currency===b.currency},
+  {emoji:"🗣️",label:"LANGUAGE",value:b.language,match:a.language===b.language},
+  {emoji:"🗺️",label:"REGION",value:b.region,match:a.region===b.region}
+ ];
+}
+function renderGuess(c){
+ const row=document.createElement("div");row.className="guess";
+ const name=document.createElement("div");name.className="countryname";name.textContent=c.name;row.appendChild(name);
+ clues(answer,c).forEach(x=>{
+  const tile=document.createElement("div");tile.className="clue "+(x.match?"match":"miss");
+  const emoji=document.createElement("span");emoji.className="emoji";emoji.textContent=x.emoji;
+  const label=document.createElement("small");label.textContent=x.label;
+  const value=document.createElement("strong");value.textContent=x.value;
+  tile.append(emoji,label,value);row.appendChild(tile);
+ });
+ $("guesses").prepend(row);
+}
+function submitGuess(){
+ if(gameOver||!answer)return;
+ const q=$("countryInput").value.trim().toLowerCase();
+ const c=selected||countries.find(x=>x.name.toLowerCase()===q);
+ if(!c){setMessage("Choose a valid country from the suggestions.");return;}
+ if(guesses.some(x=>x.code===c.code)){setMessage("Already guessed!");return;}
+ guesses.push(c);renderGuess(c);
+ $("countryInput").value="";$("suggestions").innerHTML="";selected=null;
+ if(c.code===answer.code)win();
+ else setMessage("Not quite! Try another country.");
+}
+function win(){
+ gameOver=true;$("guessButton").disabled=true;
+ const reward=Math.max(2,20-(guesses.length-1)*2);
+ player.coins+=reward;player.totalWins++;player.divisionWins++;
+ if(dailyMode)player.lastDaily=today();
+ let msg="Correct! You earned "+reward+" coins!";
+ if(player.division<10&&player.divisionWins>=requirements[player.division]){
+  player.division++;player.divisionWins=0;player.coins+=25;
+  msg+=" PROMOTION! +25 BONUS COINS!";
+ }
+ save();
+ $("result").textContent="🎉 CORRECT! THE COUNTRY WAS "+answer.name.toUpperCase();
+ setMessage(msg);
+ $("againButton").classList.remove("hidden");
+}
+function buyHint(){
+ if(gameOver||!answer)return;
+ if(player.coins<10){setMessage("You need 10 coins.");return;}
+ const all=[
+ ["CONTINENT",answer.continent],
+ ["POPULATION",answer.population.toLocaleString()],
+ ["CURRENCY",answer.currency],
+ ["LANGUAGE",answer.language],
+ ["REGION",answer.region]
+ ];
+ const available=all.map((x,i)=>i).filter(i=>!hintsUsed.includes(i));
+ if(!available.length){setMessage("All hints have been revealed!");return;}
+ const index=available[Math.floor(Math.random()*available.length)];
+ hintsUsed.push(index);player.coins-=10;save();
+ $("hintPanel").classList.remove("hidden");
+ $("hintPanel").textContent="💡 "+all[index][0]+": "+all[index][1];
+ setMessage("Hint purchased!");
+}
+function revealAnswer(){
+ if(gameOver||!answer)return;
+ if(player.coins<100){setMessage("You need 100 coins.");return;}
+ player.coins-=100;
+ if(dailyMode)player.lastDaily=today();
+ gameOver=true;$("guessButton").disabled=true;save();
+ $("result").textContent="THE COUNTRY WAS "+answer.name.toUpperCase();
+ $("againButton").classList.remove("hidden");
+ setMessage("Answer revealed. This does not count as a win.");
+}
+
+$("playButton").addEventListener("click",()=>{
+ showGame();startNormal();
+});
+$("guessButton").addEventListener("click",submitGuess);
+$("countryInput").addEventListener("input",showSuggestions);
+$("countryInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")submitGuess();
+});
+$("dailyButton").addEventListener("click",startDaily);
+$("normalButton").addEventListener("click",startNormal);
+$("hintButton").addEventListener("click",buyHint);
+$("revealButton").addEventListener("click",revealAnswer);
+$("againButton").addEventListener("click",startNormal);
+
+updateStats();
+</script>
+</body>
+</html>
